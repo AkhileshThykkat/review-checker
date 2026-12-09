@@ -4,6 +4,15 @@ AI-powered pull request review as a reusable GitHub Action. On every PR it fetch
 
 **v1 is non-blocking**: comments only, CI never fails on findings. Every finding is still severity-tagged (`block` / `warn` / `nit`) so a blocking mode could be added in a future version without re-teaching the model.
 
+## Engineering highlights
+
+- **Diff-position mapping**: the model answers in file line numbers, but GitHub anchors comments to diff positions. `internal/gh/patch.go` parses unified-diff hunks to translate between them, and drops findings outside the diff instead of posting them in the wrong place.
+- **Incremental, idempotent re-reviews**: the last reviewed SHA is stored in a hidden marker in an editable summary comment. Each later push reviews only what changed, repeat findings are deduplicated, and force-pushes fall back to a full review.
+- **Bounded cost**: per-file and per-run token budgets, with truncation flagged in the prompt so the model doesn't guess at hidden code.
+- **Context-aware prompts**: rule packs are embedded in the binary and picked from the file types in the diff, so a Python-only PR never pays for React rules.
+- **Strict config**: unknown YAML keys fail the run, so a typo can't silently disable your rules.
+- **Fast to run**: a single static Go binary, downloaded at a pinned version by `action.yml`, with no Docker image to build. Tests cover the config, patch parsing, the LLM client, findings parsing and rule selection.
+
 ## What to expect (read before adopting)
 
 - **This is an LLM reviewer — it will be wrong sometimes.** Expect occasional false positives (flagging fine code) and false negatives (missing real bugs). Treat comments as a first-pass filter, not a verdict. It does not replace human review.
